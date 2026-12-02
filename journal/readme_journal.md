@@ -13,7 +13,9 @@
             - See `/Users/m.wehrens/Data_notbacked/2025_hypocotyl_images/DATA_timeline-example/hypocotyl_test` for example data.
                 - These files are names `<timepoint>_..`, should be
                 `<plate_ID>_<timepoint>_..`.
-    - [ ] Would be nice to have web-app at a later point (or otherwise easier interface for users)    
+    - [ ] Would be nice to have web-app at a later point (or otherwise easier interface for users) 
+        - Brief convo w/ Claude: 2026-12-02, hosting the pipeline as a website. To let users process their plant photos online, one option would be Gradio app on Hugging Face Spaces; Alternative would be SURF/UvA server. Question is whether GPU here
+        is sufficient. First step: time segmentation of one full plate on CPU vs GPU, to see whether we need a GPU. (Claude Code session 8e415f69-a7cc-4855-b928-d7b0e1eec8bc)
     - [X] Send him info on how to adjust script to turn on/off smoothing
 
 
