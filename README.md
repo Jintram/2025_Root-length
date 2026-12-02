@@ -94,6 +94,21 @@ Then, you need to run the following command (replace `/path/to/script/directory`
 pip install -e /path/to/script/directory
 ```
 
+### Updating to the latest version
+
+First make a backup of any scripts you edited inside the repository folder.
+
+**If you downloaded the zip:** download it again, and run `pip install -e /path/to/script/directory`
+again (in the same conda environment), using the path of the new folder.
+
+**If you used git:**
+
+```
+cd /path/to/your/directory/2025_Root-length
+git pull
+```
+
+Afterwards, restart Python (or your Spyder/Jupyter kernel).
 
 --------------------------------------------------------------------------------
 
