@@ -1,5 +1,21 @@
 
 
+## 2026-12-02
+
+- **Discussion with Yuzeng**
+    - [ ] Two features to add;
+        - [X] Process plates in specific order.
+            - Done by sorting by filename; requires user to start filename with
+            unique category (ie plate ID) identifier.
+        - [ ] Track plants over time -- plates are measured at several timepoints
+        and individual plants should have a unique ID that carries over
+        timepoints. 
+            - See `/Users/m.wehrens/Data_notbacked/2025_hypocotyl_images/DATA_timeline-example/hypocotyl_test` for example data.
+                - These files are names `<timepoint>_..`, should be
+                `<plate_ID>_<timepoint>_..`.
+    - [ ] Would be nice to have web-app at a later point (or otherwise easier interface for users)    
+    - [X] Send him info on how to adjust script to turn on/off smoothing
+
 
 ## 2026-06-17
 

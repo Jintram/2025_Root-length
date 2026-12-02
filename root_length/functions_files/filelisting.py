@@ -64,6 +64,9 @@ def gen_metadatafile_segfiles(
             'subdir': all_subdirs,
             'filename': all_filenames
             })
+    
+    # Sort by filename (convenient as files will be edited by user in this order)
+    df_filelist = df_filelist.sort_values('filename', ignore_index=True)
         
     # now save the metadata file
     if directory_outputfiles is not None:
