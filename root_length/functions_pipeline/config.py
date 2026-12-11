@@ -26,3 +26,8 @@ class ConfigPipeline:
     apply_mask_rect: bool = True
     # dpi for plots
     dpi_plots: int = 300
+    # give plants a track_id that follows them over the timepoints of a plate
+    track_plants: bool = True
+    # largest distance (px, after correcting for plate shift) between the anchors
+    # of one plant at consecutive timepoints; farther away means a new plant
+    max_link_distance: int = 50

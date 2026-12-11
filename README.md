@@ -143,6 +143,27 @@ subdirectories that contain image data.
                 - `(..)`
         - `(..)`
         - `your_other_file.tif`
+
+#### Filenames for time series (tracking plants over time)
+
+If the same plates are imaged at several timepoints, plants can be followed
+over time (each plant gets a `track_id` that stays the same for all
+timepoints). For this, filenames must *start* with
+
+`plate-<id>_t-<ddd>-<hh>_<anything else>.tif`
+
+- `<id>` is the plate ID, always precisely 4 digits (leading zeros required),
+  e.g. `0033`. It must be unique among all files analysed together (ie within
+  one input directory, including its subfolders).
+- `<ddd>-<hh>` is the time after seeding: 3 digits for days and 2 digits for
+  hours (00-23), leading zeros required. E.g. `001-04` is 1 day and 4 hours;
+  if hours aren't needed, use `00`.
+- filenames don't have spaces.
+
+Example: `plate-0033_t-001-04_20261117batch33_col0-MeOH-D2.tif`.
+
+Files whose names don't follow this convention are analysed as before, just
+not tracked.
         
 ### Output folders that will be generated
 
@@ -158,7 +179,11 @@ input folder (referred to below by `your/output/folder/`). The two output folder
         on top of the original image.*
         - `SEG/segfiles` mirrors the original directory structure, where instead
         of pictures of plates, *there are `.npz` datafiles, which each hold information 
-        about the segmentation.
+        about the segmentation.*
+        - `SEG/segfiles/plant_tracking.csv` (only for time series) lists one
+        anchor point per plant per image (`row`, `col` in the original image)
+        with its `track_id`. It is generated automatically and corrected in the
+        editor (see below); it can also be opened in Excel.
     - `LEN/`
         - `LEN/all_samples_length.xlsx` is a summary file which holds the plant root
         lengths for all analyzed plates from the input folder. You can use this for 
@@ -522,6 +547,15 @@ This is convenient to remove artifacts.
 - You can check whether the current length analysis is correct, by using 
 the "Preview analysis result". This doesn't save the information, but is 
 simply to preview the result from the later analysis steps.
+- For time series (see filename convention above), the "Plant tracking"
+section shows which plant is which over time. Each plant has a yellow circle
+with its `track_id`; the same plants at earlier timepoints are cyan crosses,
+and a line joins each circle to its cross. If a plant is linked to the wrong
+cross, hover over its circle and press "c", then hover over the right cross
+and press "c" again (pressing it away from any cross makes it a new plant).
+If two plants were swapped, this swaps them back. The tracking layers can be
+hidden in the layer list (eye icon). Links are saved along with the
+segmentation, in `plant_tracking.csv`.
 
 When done, you can navigate using one of the four buttons on the right bottom,
 or press CTRL+W/CMD+W to close the viewer and automatically save the 

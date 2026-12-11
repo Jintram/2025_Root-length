@@ -28,6 +28,8 @@ import root_length.functions_pipeline.determine_length as pl_len
     # import importlib; importlib.reload(pl_len)
 import root_length.functions_files.filelisting as pl_flist
     # import importlib; importlib.reload(pl_flist)
+import root_length.functions_pipeline.tracking as pl_track
+    # import importlib; importlib.reload(pl_track)
 from root_length.functions_pipeline.config import ConfigPipeline
     
 
@@ -106,6 +108,7 @@ def analyze_labels(img_mask, config_pipeline):
                 shoot=shoot_tissue,
                 plant_mask=plant_mask,
                 bbox=original_bbox,
+                region_label=img_mask_rprops[sel_plants][idx].label,
             )
         )
         
@@ -134,30 +137,47 @@ def analyze_labels(img_mask, config_pipeline):
 
 # %%
 
-def analyze_plate(curr_file, config_pipeline):
+def analyze_plate(curr_file, config_pipeline, file_row=None, df_tracking=None):
+    """
+    Measure one segfile, save its overview plot and .tsv.
+
+    With `df_tracking` (the tracking table) and `file_row` (this file's row of
+    df_filelist), this file's anchors are checked/updated and each plant's
+    `track_id` goes into the .tsv. Returns the (possibly updated) df_tracking
+    and whether it changed.
+    """
     # segfile_path = "/Users/m.wehrens/Data_UVA/2025_10_hypocotyl-root-length/SEGMENTATION/202602/segfiles/20250520/20250520_OY03.npz"
 
-    # Load input
-    segfile_data = np.load(curr_file.fullpath)
-    img_mask = segfile_data['img_pred_lbls']
-        # plt.imshow(img_mask)
-
-    # Discard labels outside the plate area, if one was stored by
-    # `edit_segfiles.compute_and_save_mask_rect_all` or drawn in napari.
-    # Applied here (before anything else) so that the plant selection, the
-    # output table and the overview plot below all see the same mask.
-    if config_pipeline.apply_mask_rect and ('mask_rect' in segfile_data.files):
-        mask_rect = pl_prep.normalize_rect(segfile_data['mask_rect'], img_mask.shape)
-        n_labeled_before = np.count_nonzero(img_mask)
-        img_mask = pl_prep.apply_mask_rect(img_mask, mask_rect)
-        print(f"Applied mask_rect {mask_rect}: dropped "
-              f"{n_labeled_before - np.count_nonzero(img_mask)} labeled pixels.")
+    # Load input. Labels outside the plate area (`mask_rect`) are discarded
+    # first, so the plant selection, the output table, the overview plot and
+    # the tracking anchors all see the same mask.
+    img_mask, crop_offset = pl_prep.load_segfile_labels(
+        segfile_path=curr_file.fullpath,
+        apply_rect=config_pipeline.apply_mask_rect)
         # plt.imshow(img_mask)
 
     # Do the actual work
     img_mask_clean, current_sample_all_plants = \
         analyze_labels(img_mask=img_mask, 
                        config_pipeline=config_pipeline)
+
+    # Bring this file's anchors up to date, and find the anchor of each plant
+    tracking_changed = False
+    anchor_per_region = {}
+    if df_tracking is not None:
+        df_tracking, tracking_changed = pl_track.update_file_anchors(
+            df_tracking=df_tracking,
+            file_row=file_row,
+            img_mask_clean=img_mask_clean,
+            crop_offset=crop_offset,
+            max_link_distance=config_pipeline.max_link_distance)
+        anchor_per_region = pl_track.get_anchor_per_region(
+            df_tracking=df_tracking,
+            file_row=file_row,
+            region_labels=pl_track.get_region_labels(img_mask_clean),
+            crop_offset=crop_offset)
+    list_anchors = [anchor_per_region.get(plant.region_label)
+                    for plant in current_sample_all_plants]
 
     # preparing output
     output_dir_plot = os.path.join(curr_file.outputdir, 'lenplots/', curr_file.subdir)
@@ -196,13 +216,22 @@ def analyze_plate(curr_file, config_pipeline):
         # QC: a tissue skeleton falling apart in multiple parts means only one
         # of those parts got measured (happens when root and shoot overlap)
         "root_skeleton_parts": [len(plant.root.start_labels) for plant in current_sample_all_plants],
-        "shoot_skeleton_parts": [len(plant.shoot.start_labels) for plant in current_sample_all_plants]
+        "shoot_skeleton_parts": [len(plant.shoot.start_labels) for plant in current_sample_all_plants],
+        # tracking over time: the plate, the time, and which plant this is
+        # (anchor in original-image coordinates; NaN when the file isn't tracked)
+        "plate_id": None if file_row is None else file_row['plate_id'],
+        "timepoint_hours": None if file_row is None else file_row['timepoint_hours'],
+        "track_id": [np.nan if anchor is None else anchor['track_id'] for anchor in list_anchors],
+        "anchor_row": [np.nan if anchor is None else anchor['row'] for anchor in list_anchors],
+        "anchor_col": [np.nan if anchor is None else anchor['col'] for anchor in list_anchors],
     })
     output_filename = curr_file.filebasename + "_lengths.tsv"
     df_out.to_csv(
         os.path.join(output_dir_data, output_filename), 
         index=False, sep="\t"
         )
+
+    return df_tracking, tracking_changed
         
 # %% runners
 
@@ -210,6 +239,12 @@ def analyze_all_plates(df_filelist, output_dir, config_pipeline=None):
     
     if config_pipeline is None:
         config_pipeline = ConfigPipeline()
+
+    # The tracking table lives in the root folder of the segfiles
+    dir_segfiles = df_filelist.loc[0, 'basedir']
+    df_tracking = None
+    if config_pipeline.track_plants:
+        df_tracking = pl_track.load_tracking_table(dir_segfiles)
 
     time_taken = []
     for file_idx in range(len(df_filelist)):
@@ -229,9 +264,29 @@ def analyze_all_plates(df_filelist, output_dir, config_pipeline=None):
         print("========================================================")
         print(f"Processing file {file_idx+1}/{len(df_filelist)}: {curr_file.fullpath}")
         
+        # Earlier timepoints of this plate need anchors before this one can link
+        file_row = df_filelist.loc[file_idx]
+        do_tracking = config_pipeline.track_plants and pl_track.is_tracked(file_row)
+        earlier_changed = False
+        if do_tracking:
+            df_tracking, earlier_changed = pl_track.update_earlier_timepoints(
+                df_filelist=df_filelist,
+                file_idx=file_idx,
+                df_tracking=df_tracking,
+                config_pipeline=config_pipeline)
+
         # Analyze the plate
-        analyze_plate(curr_file=curr_file, 
-                      config_pipeline=config_pipeline)
+        df_tracking_plate, tracking_changed = analyze_plate(
+            curr_file=curr_file, 
+            config_pipeline=config_pipeline,
+            file_row=file_row,
+            df_tracking=df_tracking if do_tracking else None)
+
+        # Store anchors as soon as they changed, so an interrupted run keeps them
+        if do_tracking:
+            df_tracking = df_tracking_plate
+            if earlier_changed or tracking_changed:
+                pl_track.save_tracking_table(df_tracking, dir_segfiles)
         
         # record end time
         end_time = time.time(); time_taken.append(end_time - start_time)
@@ -254,8 +309,8 @@ def generate_df_all(df_filelist, datadir):
         filepath = os.path.join(
             curr_file.outputdir, 'data/', curr_file.subdir, filename_data)
         
-        # load it
-        df = pd.read_csv(filepath, sep="\t")
+        # load it (plate_id is a name like '0033', so keep it a string)
+        df = pd.read_csv(filepath, sep="\t", dtype={'plate_id': str})
         df.insert(0, "sample_index", file_idx)
         list_dfs.append(df)
 

@@ -29,11 +29,17 @@ Assumed behaviour pinned down here:
 - with curr_file=None there is no save button and no reload button, but all
   five sections are still there
 - pressing 'r' routes to correct_mask_rootshootline at the cursor position
+- (2026-12-11) without a tracking overlay there is no 'c' key and no tracking
+  section; with one, 'c' is bound and a "Plant tracking" section (hint +
+  re-link button) sits between "Improve segmentation" and "Analysis preview"
+- (2026-12-11) 'c' over a circle, then 'c' over another plant's cross, swaps
+  the two plants' track IDs, and the tracking layers are drawn
 """
 
 import types
 
 import numpy as np
+import pandas as pd
 import pytest
 from qtpy.QtWidgets import (QAbstractSpinBox, QApplication, QCheckBox,
                             QGroupBox, QLabel, QPushButton, QSlider, QWidget)
@@ -41,6 +47,8 @@ from qtpy.QtWidgets import (QAbstractSpinBox, QApplication, QCheckBox,
 import napari
 
 import root_length.functions_pipeline.edit_segfiles as pl_edit
+import root_length.functions_pipeline.napari_tracking as pl_naptrack
+import root_length.functions_pipeline.tracking as pl_track
 
 
 ################################################################################
@@ -59,6 +67,7 @@ class StubLayer:
         self.editable = True
         self.selected_label = 1
         self.brush_size = 10
+        self.visible = True
 
 
 class StubLayers(list):
@@ -66,6 +75,14 @@ class StubLayers(list):
 
     def __contains__(self, item):
         return any(getattr(layer, 'name', None) == item for layer in self)
+
+    def __getitem__(self, key):
+        if isinstance(key, str):
+            return next(layer for layer in self if layer.name == key)
+        return super().__getitem__(key)
+
+    def remove(self, key):
+        super().remove(self[key] if isinstance(key, str) else key)
 
 
 class StubViewer:
@@ -96,6 +113,11 @@ class StubViewer:
     def add_shapes(self, data, name='', **kwargs):
         return self._add(StubLayer(data, name))
 
+    def add_points(self, data, name='', **kwargs):
+        layer = StubLayer(data, name)
+        layer.features = kwargs.get('features')
+        return self._add(layer)
+
     def bind_key(self, key):
         def deco(func):
             assert key not in self.keymap, f"duplicate keybinding for {key!r}"
@@ -120,7 +142,7 @@ def _make_labels():
     return seg
 
 
-def open_editor(monkeypatch, curr_file, on_open=None):
+def open_editor(monkeypatch, curr_file, on_open=None, tracking_overlay=None):
     """
     Run edit_annotation_napari against a stub viewer and hand back the result.
 
@@ -145,7 +167,8 @@ def open_editor(monkeypatch, curr_file, on_open=None):
 
     result = pl_edit.edit_annotation_napari(
         np.zeros((60, 80), dtype=np.uint8), _make_labels(),
-        curr_file=curr_file, mask_rect=(5, 55, 5, 75))
+        curr_file=curr_file, mask_rect=(5, 55, 5, 75),
+        tracking_overlay=tracking_overlay)
 
     return captured['viewer'], captured['panel'], result
 
@@ -419,3 +442,67 @@ def test_r_key_draws_at_the_cursor(monkeypatch):
 
     # cursor is at (25, 40) and the shift widget starts at zero offset
     assert seen['rowcol'] == (25, 40)
+
+
+################################################################################
+# %% plant tracking
+
+def _plate(list_lefts):
+    """A 200x300 plate with a straight seedling at each given column."""
+    mask = np.zeros((200, 300), dtype=np.uint8)
+    for left in list_lefts:
+        mask[50:70, left:left + 3] = 1
+        mask[70:110, left:left + 3] = 2
+    return mask
+
+
+def make_overlay(tmp_path):
+    """Overlay for t2 of a plate with two plants (IDs 1 and 2) at both timepoints."""
+    def file_row(timepoint):
+        return {'subdir': '.', 'filename': f'plate-0001_t-00{timepoint}-00_a_seg.npz',
+                'plate_id': '0001', 'timepoint_hours': 24 * timepoint}
+    df_tracking = pd.DataFrame(columns=list(pl_track.TRACKING_DTYPES)).astype(
+        pl_track.TRACKING_DTYPES)
+    for timepoint in (1, 2):
+        df_tracking, _ = pl_track.update_file_anchors(
+            df_tracking, file_row(timepoint), _plate([40, 120]), np.array([0, 0]), 20)
+    return pl_naptrack.TrackingOverlay(
+        df_tracking=df_tracking, file_row=file_row(2), crop_offset=np.array([0, 0]),
+        dir_segfiles=str(tmp_path), max_link_distance=20)
+
+
+def test_no_tracking_without_an_overlay(monkeypatch):
+    """Files outside a time series get no 'c' key and no tracking section."""
+    viewer, panel, _ = open_editor(monkeypatch, FakeFile())
+    assert 'c' not in viewer.keymap
+    assert 'Re-link this timepoint' not in buttons_of(panel)
+
+
+def test_tracking_section_sits_between_fixing_and_preview(monkeypatch, tmp_path):
+    """With an overlay, 'c' is bound and the tracking box comes after segmentation fixes."""
+    viewer, panel, _ = open_editor(monkeypatch, FakeFile(),
+                                   tracking_overlay=make_overlay(tmp_path))
+    assert 'c' in viewer.keymap
+    assert len(group_boxes_of(panel)) == N_SECTIONS + 1
+    assert (section_holding(panel, 'Remove smaller')
+            < section_holding(panel, 'Re-link this timepoint')
+            < section_holding(panel, 'Preview analysis result'))
+    for name in pl_naptrack.LAYER_NAMES:
+        assert name in viewer.layers
+
+
+def test_c_twice_swaps_two_plants(monkeypatch, tmp_path):
+    """'c' over plant 1's circle, then over plant 2's cross, swaps their IDs."""
+    overlay = make_overlay(tmp_path)
+
+    def press_c_twice(viewer, panel):
+        viewer.cursor.position = (70.0, 41.0)      # circle of the left plant
+        viewer.keymap['c'](viewer)
+        viewer.cursor.position = (70.0, 121.0)     # cross of the right plant
+        viewer.keymap['c'](viewer)
+
+    open_editor(monkeypatch, FakeFile(), on_open=press_c_twice, tracking_overlay=overlay)
+
+    df_file = overlay.df_tracking[pl_track.select_file_rows(overlay.df_tracking,
+                                                            overlay.file_row)]
+    assert dict(zip(df_file['col'], df_file['track_id'])) == {41: 2, 121: 1}

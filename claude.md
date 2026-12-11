@@ -31,6 +31,8 @@ important ones are root and shoot length.
         widget to that editor: it runs `analyze_plate.analyze_labels` on the labels currently on screen
         and shows the result as `analysis: ...` layers. Kept out of `edit_segfiles` to keep that file
         about editing (and because it imports the analysis side of the package).
+        - [napari_tracking](root_length/functions_pipeline/napari_tracking.py) likewise adds the
+        "Plant tracking" section, the `tracking: ...` layers and the 'c' key (`TrackingOverlay`).
     - [analyze_plate](root_length/functions_pipeline/analyze_plate.py), `analyze_plate.py` analyzes the 
     segmentation masks. `analyze_labels` does the measuring on an in-memory label image, `analyze_plate`
     wraps file loading, the overview plot and the .tsv around it. This file makes use of the following
@@ -48,6 +50,8 @@ important ones are root and shoot length.
     functionality. This is a separate file as these functions can also be plugged directly into another repository
     that does the segmentation itself. [preprocessing.py](root_length/functions_pipeline/preprocessing.py) only
     operates within this repo.
+    - [tracking](root_length/functions_pipeline/tracking.py) gives each plant an anchor point and
+    a `track_id` that follows it over the timepoints of a plate (no napari in it).
     - [utils.py](root_length/functions_pipeline/utils.py) contains plant color scheme.
     
 
@@ -90,8 +94,8 @@ Package metadata lives in [pyproject.toml](pyproject.toml). Dependencies are
 
 This project uses **conda**, not pip-managed virtualenvs.
 
-**No human-made test suites, only Claude-generated testing.** `pytest` is
-installed and can be used sparingly. There's no human-coded test suite: this is
+**No human-made test suites, only Claude-generated testing.** `pytest` can be
+used sparingly (note 2026-12-11: it was not installed in `cheeky-all`). There's no human-coded test suite: this is
 not production-grade code, but an academic project where bugs surface during
 manual use. Keep testing light.
 
@@ -149,6 +153,8 @@ This repo runs in `cheeky-all` conda env, ie `conda activate cheeky-all`.
   | `functions_pipeline.preprocessing_seg` | `pl_prepseg` |
   | `functions_pipeline.config` | `pl_config` |
   | `functions_pipeline.napari_analysis` | `pl_napana` |
+  | `functions_pipeline.tracking` | `pl_track` |
+  | `functions_pipeline.napari_tracking` | `pl_naptrack` |
   | `functions_pipeline.utils` | `pl_utils` |
   | `custom_functions.remove_large_objects` | `pl_rmlarge` |
   | `custom_functions.custom_mask_action` | `pl_maskact` |
@@ -283,6 +289,8 @@ stored parameter `prepr_info` in the segfile contains the cropping information.
   — which is what builds the keybindings, the buttons and the help text, so add
   new actions there rather than writing a `@viewer.bind_key` by hand. Buttons are
   captioned `"Caption [k]"`, so each one advertises its own shortcut.
+  'c' (tracking) is only in the table when a `TrackingOverlay` is passed, and is
+  explained in its own section rather than the r/t hint.
   `needs_mouse` (not `not gets_button`) is what puts an action in the info box:
   'w' also loses its button when `curr_file` is None, but is not a mouse action.
   The two mouse-position actions ('r', 't') deliberately have no button:
@@ -309,6 +317,25 @@ stored parameter `prepr_info` in the segfile contains the cropping information.
   Widgets inside a box are not in `panel_entries`, so the focus-restore loop
   lists them explicitly — extend that list when adding one.
 
+
+- **Plant tracking.** Filenames of time series start with
+  `plate-<4d>_t-<3d days>-<2d hours>_`; `filelisting` parses this into the
+  `plate_id` (str, keeps zeros) and `timepoint_hours` columns of df_filelist
+  (None/NA otherwise, and such files are not tracked).
+    - The mask has no plant IDs (pixel values are tissue classes); a plant is a
+    region of `tracking.get_region_labels(clean_mask(...))`, the same numbering
+    as `find_individual_plants`, which `PlantSample.region_label` records.
+    - Anchors live in one table, `<segfiles root>/plant_tracking.csv` (columns
+    `subdir, filename, plate_id, timepoint_hours, row, col, track_id`), in
+    *original-image* coordinates (`prepr_info` crop added back; unlike
+    `mask_rect`, which is in segfile coordinates).
+    - A `track_id` is one physical plant for all timepoints of a plate; new IDs
+    are above every ID of the plate. `update_file_anchors` keeps anchors that
+    are alone in their plant and re-anchors only the rest, so manual links
+    survive; nothing cascades to other timepoints. A manual relink swaps with
+    the plant that held the ID (`set_track_id`).
+    - Anchors of earlier timepoints are generated (and saved) when missing, by
+    `update_earlier_timepoints`, both in the editor and in `analyze_all_plates`.
 
 ---
 

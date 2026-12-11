@@ -13,8 +13,10 @@ Keybindings (also listed in the editor's Tools panel):
     w - save the current labels (and plate rectangle) to disk
     r - draw a root/shoot line at the current mouse position
     t - draw a through-line at the current mouse position
+    c - link a plant to an earlier timepoint: press over its circle, then over
+        the cross it belongs to (only for files of a plate time series)
 
-Everything except r and t also has a button in the Tools panel, captioned with
+Everything except r, t and c also has a button in the Tools panel, captioned with
 its key; see the `ACTIONS` table in `edit_annotation_napari`.
 
 Closing the window (Cmd+W / Ctrl+W, or the close button) is napari's own
@@ -29,7 +31,6 @@ continue with the next file — unlike 'n', which skips without saving.
 # %% libraries
 
 import os
-import shutil
 import glob
 from dataclasses import dataclass
 
@@ -50,6 +51,11 @@ import root_length.functions_pipeline.preprocessing as pl_prep
     # import importlib; importlib.reload(pl_prep)
 import root_length.functions_pipeline.napari_analysis as pl_napana
     # import importlib; importlib.reload(pl_napana)
+import root_length.functions_pipeline.napari_tracking as pl_naptrack
+    # import importlib; importlib.reload(pl_naptrack)
+import root_length.functions_pipeline.tracking as pl_track
+    # import importlib; importlib.reload(pl_track)
+from root_length.functions_pipeline.config import ConfigPipeline
 
 import skimage.io as skio
 from skimage.draw import line
@@ -82,23 +88,7 @@ class EditorSessionState:
     brush_size: int = 10
 
 ################################################################################
-# %% helper: backup
-
-def _backup_if_needed(filepath):
-    """
-    Create a backup of the file if it hasn't been backed up before.
-    
-    The backup is saved as <filepath>.bak. If the backup already exists,
-    this function does nothing (ie only the very first version is kept).
-    """
-    
-    backup_path = filepath + '.bak'
-    if not os.path.exists(backup_path):
-        shutil.copy2(filepath, backup_path)
-        print(f"  Backup created: {backup_path}")
-    else:
-        print(f"  Backup already exists: {backup_path}")
-
+# %% helper: save
 
 def _save_segfile(curr_file, mask, mask_rect=None):
     """
@@ -106,7 +96,7 @@ def _save_segfile(curr_file, mask, mask_rect=None):
 
     Re-reads the file to grab the current set of extra arrays (e.g. prepr_info),
     so any external changes are not clobbered. A one-time backup is made before
-    the first overwrite via `_backup_if_needed`.
+    the first overwrite via `filelisting.backup_if_needed`.
 
     `mask_rect` is the plate area as an (r0, r1, c0, c1) tuple; None leaves
     whatever is stored on disk alone. Being int64 on disk is a storage detail
@@ -118,7 +108,7 @@ def _save_segfile(curr_file, mask, mask_rect=None):
                     if k != 'img_pred_lbls'}
     if mask_rect is not None:
         extra_arrays['mask_rect'] = np.asarray(mask_rect, dtype=np.int64)
-    _backup_if_needed(segfile_path)
+    pl_flist.backup_if_needed(segfile_path)
     np.savez_compressed(segfile_path, img_pred_lbls=mask, **extra_arrays)
     print(f"  Saved: {segfile_path}")
 
@@ -492,7 +482,7 @@ def remove_large_foregroundregions(mask, min_size):
 def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
                            title="Editing segmentation (for roots)",
                            session_state=None, curr_file=None,
-                           mask_rect=None):
+                           mask_rect=None, tracking_overlay=None):
     '''
     Opens napari with `image` as background and `segmentation` as an editable
     label layer, optionally styled with `mylabelcolormap`.
@@ -545,6 +535,11 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
     on screen and draws the result in extra `analysis: ...` layers. Nothing is
     saved by it.
 
+    `tracking_overlay` (a `napari_tracking.TrackingOverlay`, for files of a plate
+    time series) adds the `tracking: ...` layers, the 'c' key and a "Plant
+    tracking" section between 3 and 4. The caller keeps the overlay and reads
+    its table after closing; saving ('w') also writes the tracking table.
+
     Every action of this editor is declared once in the `ACTIONS` table below,
     which is what builds the keybindings, the buttons and the help text, so the
     three cannot drift apart. Actions that read the mouse position ('r', 't')
@@ -552,8 +547,8 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
 
     # Note to self, already used by Napari:
     1, 2, 3, 4, 5, 6, 7, 8, 9, 0, [, ], -, =, a, d, e, f, i, l, m, p, s, v, z
-    # Used by this function: q, n, r, t, u, w, j
-    # Still free: b, c, g, h, k, o, x, y
+    # Used by this function: q, n, r, t, u, w, j, c
+    # Still free: b, g, h, k, o, x, y
     '''
 
     if session_state is None:
@@ -653,9 +648,18 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
         return pl_prep.paste_inside_rect(labels_layer.data, segmentation,
                                         rect_at_load)
 
+    def _labels_clean_on_screen():
+        """The labels on screen as the analysis would see them (current rect, cleaned)."""
+        return pl_prep.clean_mask(pl_prep.apply_mask_rect(labels_layer.data, _rect_from_layer()))
+
     def _save_now():
         """Write the labels and the plate rect back to the .npz (needs curr_file)."""
         _save_segfile(curr_file, _labels_for_save(), mask_rect=_rect_from_layer())
+
+        # The anchors go along, checked against what was just saved
+        if tracking_overlay is not None:
+            tracking_overlay.refresh()
+            tracking_overlay.save()
 
     # ----- widget: shift image layer visually ---------------------------------
     @magicgui(
@@ -791,6 +795,10 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
         ('n', "Next file, no save", _do_next, True, False),
         ('q', "Quit, no save", _do_quit, True, False),
     ]
+    # Only for files that are part of a plate time series
+    if tracking_overlay is not None:
+        ACTIONS.append(('c', "Link plant to earlier timepoint",
+                        tracking_overlay.link_at_cursor, False, True))
 
     action_buttons = {}
     for _key, _caption, _callback, _has_button, _ in ACTIONS:
@@ -810,11 +818,20 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
     # one of ours, but it is how a session actually moves along: nothing sets
     # `save_on_close` to False, so the labels are written and the loop goes on.
     # Set a hint to None to leave it out (the panel is tall enough as it is).
+    # ('c' is a mouse action too, but explained in its own tracking section.)
     mouse_actions = [(k, c) for k, c, _, _, needs_mouse in ACTIONS if needs_mouse]
     hint_view = None  # "Moves the image only, to line it up with the labels."
     hint_rect = None
-    hint_mouse = ("Adjust root/shoot boundary by " + " or ".join(f"[{k}]" for k, _ in mouse_actions) +
+    hint_mouse = ("Adjust root/shoot boundary by " +
+                  " or ".join(f"[{k}]" for k, _ in mouse_actions if k != 'c') +
                   " and ..")
+    hint_tracking = None
+    if tracking_overlay is not None:
+        hint_tracking = ("Circles: plants in this image; crosses: the same plants "
+                         "earlier (lines join them). To fix a link, hover over a "
+                         "circle and press <b>[c]</b>, then over its cross and press "
+                         "<b>[c]</b> again (away from any cross: a new plant). Hide "
+                         "the 'tracking: ...' layers in the layer list.")
     hint_close = ("<b>Cmd+W / Ctrl+W</b> (or the window close button) saves "
                   "and goes to the next plate.")
 
@@ -847,6 +864,14 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
     analysis_widgets = pl_napana.make_analysis_widgets(
         viewer,
         lambda: pl_prep.apply_mask_rect(labels_layer.data, _rect_from_layer()))
+
+    # ----- widgets + layers: plant tracking -----------------------------------
+    # Drawn straight away; a preview also re-checks the anchors against the
+    # labels on screen, since that is when the user looks at the plants.
+    tracking_widgets = []
+    if tracking_overlay is not None:
+        tracking_widgets = tracking_overlay.attach(viewer, _labels_clean_on_screen)
+        analysis_widgets[0].called.connect(lambda *_: tracking_overlay.refresh())
 
     # ----- assemble the tools panel -------------------------------------------
     # The panel is ordered the way a plate is worked through: line up the view,
@@ -937,6 +962,11 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
         remove_small_widget, remove_large_widget,
         _hint(hint_mouse), action_buttons['u']]))
 
+    # 3b. Check which plant is which over time (only for a plate time series;
+    #     without an overlay the box is empty and therefore left out).
+    panel_entries.append(_group_box("Plant tracking", [
+        _hint(hint_tracking), *tracking_widgets]))
+
     # 4. Check whether the correction did what was meant (writes nothing).
     panel_entries.append(_group_box("Analysis preview", analysis_widgets))
 
@@ -954,7 +984,7 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
     # button leaves focus behind in the dock where the shortcuts don't reach.
     # Listed explicitly, since the boxed ones are no longer in `panel_entries`.
     for _widget in ([shift_widget, remove_small_widget, remove_large_widget,
-                     reload_widget] + analysis_widgets):
+                     reload_widget] + analysis_widgets + tracking_widgets):
         if _widget is not None:
             _widget.called.connect(lambda *_: _focus_canvas())
 
@@ -1081,7 +1111,8 @@ def edit_annotation_napari_cheekycells(image, segmentation, mylabelcolormap=None
 ################################################################################
 # %% edit a single segfile
 
-def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None):
+def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None,
+                        df_filelist=None, config_pipeline=None):
     """
     Open a single segmentation file in napari for interactive editing.
 
@@ -1096,6 +1127,9 @@ def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None):
       pointing to the .npz segmentation file.
     - session_state: optional EditorSessionState, preserving widget/layer
       settings across calls (e.g. when looping over many files).
+    - df_filelist, config_pipeline: when given, and the file belongs to a plate
+      time series (`plate_id` in df_filelist), plant tracking is shown and
+      saved along (see `make_tracking_overlay`).
 
     Returns:
     - return_requests: dict forwarded from `edit_annotation_napari`. Currently
@@ -1141,6 +1175,17 @@ def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None):
             else:
                 print("No cropping info found..")
     
+    # Plant tracking, for files that are part of a plate time series
+    rect_stored = pl_prep.normalize_rect(extra_arrays.get('mask_rect'), img_mask.shape)
+    tracking_overlay = None
+    if (df_filelist is not None) and pl_track.is_tracked(df_filelist.loc[curr_file.file_idx]):
+        tracking_overlay = make_tracking_overlay(
+            df_filelist=df_filelist,
+            file_idx=curr_file.file_idx,
+            img_mask_clean=pl_prep.clean_mask(pl_prep.apply_mask_rect(img_mask, rect_stored)),
+            crop_offset=pl_prep.get_crop_offset(extra_arrays.get('prepr_info')),
+            config_pipeline=config_pipeline)
+
     # Open napari for editing. The complete mask goes in; only the plate area
     # is shown (as analyze_plate sees it), and the complete mask comes back.
     seg_data, mask_rect, return_requests = edit_annotation_napari(
@@ -1151,6 +1196,7 @@ def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None):
         session_state=session_state,
         curr_file=curr_file,
         mask_rect=extra_arrays.get('mask_rect'),
+        tracking_overlay=tracking_overlay,
     )
 
     # Save or skip based on napari result. A None mask_rect (rectangle deleted,
@@ -1159,15 +1205,59 @@ def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None):
         _save_segfile(curr_file, seg_data, mask_rect=mask_rect)
     else:
         print(f"  Not saved: {segfile_path}")
+
+    # The anchors are saved along, checked against the labels just saved
+    # (within the rect that is now on disk)
+    if (seg_data is not None) and (tracking_overlay is not None):
+        rect_saved = rect_stored if mask_rect is None else mask_rect
+        tracking_overlay.update_anchors(
+            pl_prep.clean_mask(pl_prep.apply_mask_rect(seg_data, rect_saved)))
+        tracking_overlay.save()
     
     return return_requests
+
+
+def make_tracking_overlay(df_filelist, file_idx, img_mask_clean, crop_offset,
+                          config_pipeline):
+    """
+    Tracking state for one file to be edited, with its anchors up to date.
+
+    Earlier timepoints of the plate that have no anchors yet get them first
+    (and those are saved right away, as nothing about them is being edited);
+    this file's own anchors are checked against its mask but only saved when
+    the file is.
+    """
+    # The tracking table lives in the root folder of the segfiles
+    file_row = df_filelist.loc[file_idx]
+    dir_segfiles = file_row['basedir']
+    df_tracking = pl_track.load_tracking_table(dir_segfiles)
+
+    # Earlier timepoints first, so this one can link to them
+    df_tracking, earlier_changed = pl_track.update_earlier_timepoints(
+        df_filelist=df_filelist,
+        file_idx=file_idx,
+        df_tracking=df_tracking,
+        config_pipeline=config_pipeline)
+    if earlier_changed:
+        pl_track.save_tracking_table(df_tracking, dir_segfiles)
+
+    # This file's anchors, checked against its mask as stored
+    tracking_overlay = pl_naptrack.TrackingOverlay(
+        df_tracking=df_tracking,
+        file_row=file_row,
+        crop_offset=crop_offset,
+        dir_segfiles=dir_segfiles,
+        max_link_distance=config_pipeline.max_link_distance)
+    tracking_overlay.update_anchors(img_mask_clean)
+
+    return tracking_overlay
 
 
 ################################################################################
 # %% edit all segfiles
 
 def edit_all_segfiles(df_filelist, dir_inputfiles, dir_imagefiles=None,
-                      session_state=None):
+                      session_state=None, config_pipeline=None):
     """
     Loop over all segmentation files and open each in napari for editing.
     
@@ -1183,10 +1273,15 @@ def edit_all_segfiles(df_filelist, dir_inputfiles, dir_imagefiles=None,
     - session_state: optional EditorSessionState. If None, a fresh one is created
       so that widget/layer settings (shift, size thresholds, active label, brush
       size) are preserved across files within this loop.
+    - config_pipeline: ConfigPipeline, for the plant tracking settings (the
+      defaults if None). Tracking is shown for files with a `plate_id`, unless
+      `track_plants` is off.
     """
 
     if session_state is None:
         session_state = EditorSessionState()
+    if config_pipeline is None:
+        config_pipeline = ConfigPipeline()
 
     n_files = len(df_filelist)
     file_idx = 0
@@ -1203,8 +1298,11 @@ def edit_all_segfiles(df_filelist, dir_inputfiles, dir_imagefiles=None,
         print(f"Editing file {file_idx+1}/{n_files}: {curr_file.fullpath}")
 
         ### Call Napari, open for editing -------
-        return_requests = edit_segfile_single(curr_file, dir_imagefiles,
-                                              session_state=session_state)
+        return_requests = edit_segfile_single(
+            curr_file, dir_imagefiles,
+            session_state=session_state,
+            df_filelist=df_filelist if config_pipeline.track_plants else None,
+            config_pipeline=config_pipeline)
 
 
         ### Handling final admin -------
@@ -1264,7 +1362,7 @@ def compute_and_save_mask_rect_all(df_filelist, dir_inputfiles, dir_imagefiles,
       as the seg arrays.
     - Margins default to 0.05 (5% of image size); see preprocess_getbbox_insideplate2.
     - `.npy` files are skipped (they can't hold extra keys).
-    - A one-time backup of each seg file is made via `_backup_if_needed`.
+    - A one-time backup of each seg file is made via `pl_flist.backup_if_needed`.
     """
 
     n_files = len(df_filelist)

@@ -84,6 +84,8 @@ class PlantSample:
     pixel_size_mm: float | None = None
     # position of the bbox in the original image
     bbox: tuple[int, int, int, int] | None = None
+    # number of this plant's region in `tracking.get_region_labels`, to find its anchor
+    region_label: int | None = None
 
     # the root+shoot mask, if the two are analyzed as one object
     combined: TissueSample | None = None

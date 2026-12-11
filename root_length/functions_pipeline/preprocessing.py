@@ -83,6 +83,52 @@ def paste_inside_rect(edited, original, rect):
     return out
 
 
+def get_crop_offset(prepr_info_raw):
+    """
+    (row, col) of the segfile's top-left corner in the original image.
+
+    `prepr_info_raw` is the stored `prepr_info` crop rect (r0, r1, c0, c1), or
+    None/array(None) when the image was not cropped before segmenting.
+    """
+    # Unwrap the np.savez quirk (a 0-d object array holding None or a tuple)
+    if isinstance(prepr_info_raw, np.ndarray) and prepr_info_raw.ndim == 0:
+        prepr_info_raw = prepr_info_raw.item()
+
+    if prepr_info_raw is None:
+        crop_offset = np.array([0, 0])
+    else:
+        r0, _, c0, _ = np.asarray(prepr_info_raw).ravel()
+        crop_offset = np.array([int(r0), int(c0)])
+
+    return crop_offset
+
+
+def load_segfile_labels(segfile_path, apply_rect):
+    """
+    Labels of a segfile as the analysis sees them, plus the segfile's crop offset.
+
+    With `apply_rect`, labels outside the stored `mask_rect` are discarded
+    (see `ConfigPipeline.apply_mask_rect`). Used both by `analyze_plate` and by
+    `tracking`, so the plants that get anchors are the plants that get measured.
+    """
+    segfile_data = np.load(segfile_path, allow_pickle=True)
+    img_mask = segfile_data['img_pred_lbls']
+        # plt.imshow(img_mask)
+
+    # Discard labels outside the plate area, if one was stored
+    if apply_rect and ('mask_rect' in segfile_data.files):
+        mask_rect = normalize_rect(segfile_data['mask_rect'], img_mask.shape)
+        n_labeled_before = np.count_nonzero(img_mask)
+        img_mask = apply_mask_rect(img_mask, mask_rect)
+        print(f"Applied mask_rect {mask_rect}: dropped "
+              f"{n_labeled_before - np.count_nonzero(img_mask)} labeled pixels.")
+
+    # Where this segfile sits in the original image
+    crop_offset = get_crop_offset(segfile_data.get('prepr_info'))
+
+    return img_mask, crop_offset
+
+
 def rect_to_mask(rect, shape):
     """
     Build a boolean mask of `shape` that's True inside `rect=(r0,r1,c0,c1)`.
