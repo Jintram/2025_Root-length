@@ -20,6 +20,8 @@ dependencies:
   - scipy
   - scikit-image<2
   - matplotlib
+  - seaborn         # used by Cheeky-cells (training plots)
+  - nd2             # used by Cheeky-cells (reading .nd2 images)
   - networkx
   - pillow
   - imageio
@@ -32,7 +34,7 @@ dependencies:
   - napari
   - magicgui
   - qtpy
-  - pyqt
+  - pyqt6>=6.7      # napari needs Qt 6 (the package `pyqt` is Qt 5)
   # Tests (only for developers)
   - pytest
   - pip:

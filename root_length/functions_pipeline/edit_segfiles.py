@@ -1174,7 +1174,12 @@ def edit_segfile_single(curr_file, dir_imagefiles=None, session_state=None,
                 print("Found")
             else:
                 print("No cropping info found..")
-    
+        # Without a unique hit, say so (a wrong dir_imagefiles or a renamed
+        # image otherwise only shows as a missing image layer)
+        else:
+            print(f"  Warning: no original image shown; expected 1 file matching "
+                  f"{imagefile_path_noext}.*, found {len(file_hits)}.")
+
     # Plant tracking, for files that are part of a plate time series
     rect_stored = pl_prep.normalize_rect(extra_arrays.get('mask_rect'), img_mask.shape)
     tracking_overlay = None
