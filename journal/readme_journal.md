@@ -2,6 +2,19 @@
 
 ## 2026-12-02
 
+- **Notes regarding filenames and plant tracking**
+    - put in readme that filenames should have specific format;
+        - `plate-<id>_t-<ddd>-<hh>_...tif`
+            - where `<id>` is the plate ID, with always precisely 4 digits, e.g. `0033`
+            (leading zeros are required to obtain 4 digits). 
+            The plate ID should be unique to the experiment, and not shared with
+            any other data that is processed in the pipeline.
+            - `<ddd>-<hh>` is the timepoint, with always precisely 3 digits for the 
+            days after seeding, and two digits to indicate hours in addition
+            to those days, e.g. `001-04`,
+            means 1 day and 4 hours after seeding (leading zeros are required). If you don't need hours, just always set hours to zero, e.g. `003-00`.
+            - filenames don't have spaces
+
 - **Discussion with Yuzeng**
     - [ ] Two features to add;
         - [X] Process plates in specific order.
@@ -13,6 +26,7 @@
             - See `/Users/m.wehrens/Data_notbacked/2025_hypocotyl_images/DATA_timeline-example/hypocotyl_test` for example data.
                 - These files are names `<timepoint>_..`, should be
                 `<plate_ID>_<timepoint>_..`.
+            - **Important notes --> see above**
     - [ ] Would be nice to have web-app at a later point (or otherwise easier interface for users) 
         - Brief convo w/ Claude: 2026-12-02, hosting the pipeline as a website. To let users process their plant photos online, one option would be Gradio app on Hugging Face Spaces; Alternative would be SURF/UvA server. Question is whether GPU here
         is sufficient. First step: time segmentation of one full plate on CPU vs GPU, to see whether we need a GPU. (Claude Code session 8e415f69-a7cc-4855-b928-d7b0e1eec8bc)
