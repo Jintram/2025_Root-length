@@ -551,11 +551,12 @@ This is convenient to remove artifacts.
 the "Preview analysis result". This doesn't save the information, but is 
 simply to preview the result from the later analysis steps.
 - For time series (see filename convention above), the "Plant tracking"
-section shows which plant is which over time. Each plant has a yellow circle
-with its `track_id`; the same plants at earlier timepoints are cyan crosses,
-and a line joins each circle to its cross. If a plant is linked to the wrong
-cross, hover over its circle and press "c", then hover over the right cross
-and press "c" again (pressing it away from any cross makes it a new plant).
+section shows which plant is which over time. Each plant has a circle
+with its `track_id`; the same plants at earlier timepoints are squares,
+and a line joins each circle to its square (each track has its own color). If a
+plant is linked to the wrong square, hover over its circle and press "c", then
+hover over the right square and press "c" again (pressing it away from any
+square makes it a new plant).
 If two plants were swapped, this swaps them back. The tracking layers can be
 hidden in the layer list (eye icon). Links are saved along with the
 segmentation, in `plant_tracking.csv`.

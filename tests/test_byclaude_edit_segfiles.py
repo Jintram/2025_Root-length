@@ -22,9 +22,10 @@ Assumed behaviour pinned down here:
   and a section left with no contents at all is not built
 - the size-filter buttons sit on one row with their own spinbox
 - smoothing radius defaults to 5 pipeline-wide, and None stays a valid "off"
-- the navigation section opens with the close hint, then a 2x2 button grid
-  (save | next / jump | quit), which closes up when the save button is absent
-- the regrouping lost nothing: all 9 buttons, 2 sliders, 6 spinboxes, 1 checkbox
+- the navigation section opens with the close hint, then a 2-column button grid
+  (previous | next / save | jump / quit), which closes up when the save and
+  previous buttons are absent (2026-12-11: was 2x2 before 'h' was added)
+- the regrouping lost nothing: all 10 buttons, 2 sliders, 6 spinboxes, 1 checkbox
 - the "Quit, no save [q]" button does what the 'q' key does
 - with curr_file=None there is no save button and no reload button, but all
   five sections are still there
@@ -32,8 +33,11 @@ Assumed behaviour pinned down here:
 - (2026-12-11) without a tracking overlay there is no 'c' key and no tracking
   section; with one, 'c' is bound and a "Plant tracking" section (hint +
   re-link button) sits between "Improve segmentation" and "Analysis preview"
-- (2026-12-11) 'c' over a circle, then 'c' over another plant's cross, swaps
+- (2026-12-11) 'c' over a circle, then 'c' over another plant's square, swaps
   the two plants' track IDs, and the tracking layers are drawn
+- (2026-12-11) 'h' goes back one file without saving (go_to = file_idx, 1-based),
+  and does nothing on the first file
+- (2026-12-11) a track_id gets the same color every time, consecutive IDs differ
 """
 
 import types
@@ -201,9 +205,9 @@ def section_holding(widget, button_caption):
 # %% the ACTIONS table
 
 def test_every_action_gets_a_keybinding(monkeypatch):
-    """All seven editor actions are bound to their key, buttons or not."""
+    """All eight editor actions are bound to their key, buttons or not."""
     viewer, _, _ = open_editor(monkeypatch, FakeFile())
-    assert set(viewer.keymap) == set('rtuwjnq')
+    assert set(viewer.keymap) == set('rtuwjnqh')
 
 
 def test_button_captions_advertise_their_shortcut(monkeypatch):
@@ -212,7 +216,7 @@ def test_button_captions_advertise_their_shortcut(monkeypatch):
     captions = buttons_of(panel)
     for key, caption in [('u', 'Relabel by lines'), ('w', 'Save now'),
                          ('j', 'Jump to sample'), ('n', 'Next file, no save'),
-                         ('q', 'Quit, no save')]:
+                         ('h', 'Previous file, no save'), ('q', 'Quit, no save')]:
         assert f"{caption} [{key}]" in captions
 
 
@@ -272,9 +276,10 @@ def test_each_control_sits_in_its_own_section(monkeypatch):
     assert buttons_of(boxes[2]) == ['Remove smaller', 'Remove larger',
                                     'Relabel by lines [u]']
     assert buttons_of(boxes[3]) == ['Preview analysis result']
-    # 2x2 grid, read row by row: save | next / jump | quit
-    assert buttons_of(boxes[4]) == ['Save now [w]', 'Next file, no save [n]',
-                                    'Jump to sample [j]', 'Quit, no save [q]']
+    # 2-column grid, read row by row: previous | next / save | jump / quit
+    assert buttons_of(boxes[4]) == ['Previous file, no save [h]', 'Next file, no save [n]',
+                                    'Save now [w]', 'Jump to sample [j]',
+                                    'Quit, no save [q]']
 
 
 def test_hints_sit_in_the_section_they_describe(monkeypatch):
@@ -317,8 +322,8 @@ def test_size_filter_buttons_share_a_row_with_their_input(monkeypatch):
             f"{caption} is not on a row with a spinbox"
 
 
-def test_navigation_buttons_form_a_2x2_grid(monkeypatch):
-    """The hint comes first, then save|next over jump|quit in a 2x2 grid."""
+def test_navigation_buttons_form_a_2_column_grid(monkeypatch):
+    """The hint comes first, then previous|next, save|jump, quit in a 2-column grid."""
     from qtpy.QtWidgets import QGridLayout
 
     _, panel, _ = open_editor(monkeypatch, FakeFile())
@@ -330,11 +335,13 @@ def test_navigation_buttons_form_a_2x2_grid(monkeypatch):
 
     grid = next(w.layout() for w in nav_box.findChildren(QWidget)
                 if isinstance(w.layout(), QGridLayout))
-    assert (grid.rowCount(), grid.columnCount()) == (2, 2)
+    assert (grid.rowCount(), grid.columnCount()) == (3, 2)
     placed = {(grid.getItemPosition(i)[0], grid.getItemPosition(i)[1]):
               grid.itemAt(i).widget().text() for i in range(grid.count())}
-    assert placed == {(0, 0): 'Save now [w]', (0, 1): 'Next file, no save [n]',
-                      (1, 0): 'Jump to sample [j]', (1, 1): 'Quit, no save [q]'}
+    assert placed == {(0, 0): 'Previous file, no save [h]',
+                      (0, 1): 'Next file, no save [n]',
+                      (1, 0): 'Save now [w]', (1, 1): 'Jump to sample [j]',
+                      (2, 0): 'Quit, no save [q]'}
 
 
 def test_navigation_grid_closes_up_without_the_save_button(monkeypatch):
@@ -388,7 +395,7 @@ def test_nothing_was_lost_in_the_regrouping(monkeypatch):
         'Remove smaller', 'Remove larger', 'Relabel by lines [u]',
         'Save now [w]', 'Save + reload plate (e.g. after adjusting rect)',
         'Preview analysis result', 'Jump to sample [j]',
-        'Next file, no save [n]', 'Quit, no save [q]'])
+        'Next file, no save [n]', 'Previous file, no save [h]', 'Quit, no save [q]'])
     # 2 shift sliders, 2 size thresholds, 2 analysis settings (each with a
     # spinbox), plus the one analysis checkbox
     assert len(panel.findChildren(QSlider)) == 2
@@ -423,6 +430,30 @@ def test_quit_button_matches_the_q_key(monkeypatch):
     assert viewer.closed
     assert requests['quitloop_flag'] is True
     assert seg_data is None, "quitting must not hand back labels to save"
+
+
+def test_h_key_goes_back_without_saving(monkeypatch):
+    """'h' closes the viewer, asks for the previous file (1-based) and saves nothing."""
+    def press_h(viewer, panel):
+        viewer.keymap['h'](viewer)
+
+    viewer, _, (seg_data, _, requests) = open_editor(
+        monkeypatch, FakeFile(), on_open=press_h)
+
+    assert viewer.closed
+    # file_idx 3 is sample 4 (1-based), so the previous one is sample 3
+    assert requests['go_to'] == FakeFile.file_idx
+    assert seg_data is None, "going back must not hand back labels to save"
+
+
+def test_h_key_does_nothing_on_the_first_file(monkeypatch):
+    """On the first file 'h' leaves the viewer open and requests no jump."""
+    class FirstFile(FakeFile):
+        file_idx = 0
+
+    viewer, _, _ = open_editor(monkeypatch, FirstFile(),
+                               on_open=lambda viewer, panel: viewer.keymap['h'](viewer))
+    assert not viewer.closed
 
 
 def test_r_key_draws_at_the_cursor(monkeypatch):
@@ -492,13 +523,13 @@ def test_tracking_section_sits_between_fixing_and_preview(monkeypatch, tmp_path)
 
 
 def test_c_twice_swaps_two_plants(monkeypatch, tmp_path):
-    """'c' over plant 1's circle, then over plant 2's cross, swaps their IDs."""
+    """'c' over plant 1's circle, then over plant 2's square, swaps their IDs."""
     overlay = make_overlay(tmp_path)
 
     def press_c_twice(viewer, panel):
         viewer.cursor.position = (70.0, 41.0)      # circle of the left plant
         viewer.keymap['c'](viewer)
-        viewer.cursor.position = (70.0, 121.0)     # cross of the right plant
+        viewer.cursor.position = (70.0, 121.0)     # square of the right plant
         viewer.keymap['c'](viewer)
 
     open_editor(monkeypatch, FakeFile(), on_open=press_c_twice, tracking_overlay=overlay)
@@ -506,3 +537,10 @@ def test_c_twice_swaps_two_plants(monkeypatch, tmp_path):
     df_file = overlay.df_tracking[pl_track.select_file_rows(overlay.df_tracking,
                                                             overlay.file_row)]
     assert dict(zip(df_file['col'], df_file['track_id'])) == {41: 2, 121: 1}
+
+
+def test_track_colors_are_fixed_per_track_id():
+    """The same track_id always gets the same color; consecutive IDs differ."""
+    colors = pl_naptrack.get_track_colors([7, 8, 7])
+    assert np.array_equal(colors[0], colors[2])
+    assert not np.array_equal(colors[0], colors[1])

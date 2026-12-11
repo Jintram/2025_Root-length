@@ -8,13 +8,14 @@ to correct labeled masks using the default napari label-editing tools.
 Keybindings (also listed in the editor's Tools panel):
     q - quit the loop without saving the current file
     n - go to the next file without saving the current file
+    h - go back to the previous file without saving the current file
     j - jump to another sample number (without saving)
     u - relabel plant regions using the drawn root/shoot lines
     w - save the current labels (and plate rectangle) to disk
     r - draw a root/shoot line at the current mouse position
     t - draw a through-line at the current mouse position
     c - link a plant to an earlier timepoint: press over its circle, then over
-        the cross it belongs to (only for files of a plate time series)
+        the square it belongs to (only for files of a plate time series)
 
 Everything except r, t and c also has a button in the Tools panel, captioned with
 its key; see the `ACTIONS` table in `edit_annotation_napari`.
@@ -753,6 +754,16 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
         save_on_close[0] = False
         viewer.close()
 
+    def _do_back():
+        """Signal the caller to go to the previous file (via 'go_to', 1-based)."""
+        if curr_file.file_idx == 0:
+            print("  Already at the first file.")
+            return
+        print("  Closing without saving, moving to previous file.")
+        return_requests['go_to'] = curr_file.file_idx
+        save_on_close[0] = False
+        viewer.close()
+
     def _do_quit():
         print("  Closing without saving, quitting loop.")
         return_requests['quitloop_flag'] = True
@@ -795,6 +806,9 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
         ('n', "Next file, no save", _do_next, True, False),
         ('q', "Quit, no save", _do_quit, True, False),
     ]
+    # Going back needs the file loop's index (ie edit_all_segfiles)
+    if (curr_file is not None) and (getattr(curr_file, 'file_idx', None) is not None):
+        ACTIONS.append(('h', "Previous file, no save", _do_back, True, False))
     # Only for files that are part of a plate time series
     if tracking_overlay is not None:
         ACTIONS.append(('c', "Link plant to earlier timepoint",
@@ -827,10 +841,10 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
                   " and ..")
     hint_tracking = None
     if tracking_overlay is not None:
-        hint_tracking = ("Circles: plants in this image; crosses: the same plants "
-                         "earlier (lines join them). To fix a link, hover over a "
-                         "circle and press <b>[c]</b>, then over its cross and press "
-                         "<b>[c]</b> again (away from any cross: a new plant). Hide "
+        hint_tracking = ("Circles: plants in this image; squares: the same plants "
+                         "earlier (lines join them, colors match). To fix a link, hover "
+                         "over a circle and press <b>[c]</b>, then over its square and "
+                         "press <b>[c]</b> again (away from any square: a new plant). Hide "
                          "the 'tracking: ...' layers in the layer list.")
     hint_close = ("<b>Cmd+W / Ctrl+W</b> (or the window close button) saves "
                   "and goes to the next plate.")
@@ -970,12 +984,12 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
     # 4. Check whether the correction did what was meant (writes nothing).
     panel_entries.append(_group_box("Analysis preview", analysis_widgets))
 
-    # 5. Leaving the plate: the closing hint first, then the four ways out in a
-    #    2x2 grid (save | next / jump | quit). Saving from within the viewer is
-    #    only possible when curr_file was given; otherwise `action_buttons` has
-    #    no 'w' entry, that button drops out and the remaining three close the
+    # 5. Leaving the plate: the closing hint first, then the ways out in a
+    #    2-column grid (previous | next / save | jump / quit). Saving from within
+    #    the viewer is only possible when curr_file was given, going back only
+    #    from the file loop; a missing button drops out and the rest close the
     #    grid up rather than leaving a hole, and the caller saves what we return.
-    nav_grid = _button_grid([action_buttons.get(k) for k in ('w', 'n', 'j', 'q')])
+    nav_grid = _button_grid([action_buttons.get(k) for k in ('h', 'n', 'w', 'j', 'q')])
     panel_entries.append(_group_box("Navigation", [_hint(hint_close), nav_grid]))
 
     # ----- keep the keyboard working after clicking ---------------------------

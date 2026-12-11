@@ -296,6 +296,9 @@ stored parameter `prepr_info` in the segfile contains the cropping information.
   — which is what builds the keybindings, the buttons and the help text, so add
   new actions there rather than writing a `@viewer.bind_key` by hand. Buttons are
   captioned `"Caption [k]"`, so each one advertises its own shortcut.
+  'h' (back, no save) is only in the table when the file loop's `file_idx` is known.
+  Before adding a key, check it against napari's own single-key shortcuts
+  (`napari.settings.get_settings().shortcuts.shortcuts`); e.g. 'b' is taken by labels.
   'c' (tracking) is only in the table when a `TrackingOverlay` is passed, and is
   explained in its own section rather than the r/t hint.
   `needs_mouse` (not `not gets_button`) is what puts an action in the info box:
