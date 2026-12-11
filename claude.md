@@ -156,24 +156,83 @@ This repo runs in `cheeky-all` conda env, ie `conda activate cheeky-all`.
   `ConfigPipeline` is the exception that stays a `from ... import`, since it is
   a single name used as a bare type. Aliases for *external* libraries (e.g.
   `pp_ara` for cheeky_cells' preprocessing) are unrelated to this scheme.
+- Import modules, not functions, so call sites show where a function lives
+  (`import skimage as sk` → `sk.measure.label(...)`).
 
 ---
 
 ## Working preferences
 
+Adhere to standard good coding practices; the rules below take precedence over them.
+
 - If changes are made, claude.md can be updated accordingly.
-- Coding style;
-    - Code should be relatively offensive (no tests, extensive docstrings). 
-    - Code should be modular, but rather a two liner than many function definitions.
-    - Generally, code is organized in topical blocks, headed by explanatory comment 
-    focussed on the why and what, not the how.
-    - Do not add type hints, docstrings, or comments to existing code that does not
-  already have them, unless that is the task.
 - **Do not modify** the following files/folders under  unless explicitly asked:
 [old-code](old-code/), [misc](misc/), [devtools](devtools), [journal](journal/), [figures](/figures/), [example_files](example_files), [documentation](documentation/).
-- Do not introduce new dependencies without flagging it — the conda recipe in
+- Do not introduce new dependencies without explicitly asking — the conda recipe in
   the README is the source of truth and must be updated in lockstep.
-  (Though this recipe is currently not present.)
+  (Though this recipe is currently not present.) Avoid OpenCV unless there is no
+  reasonable alternative.
+- After renaming something or changing return values, search all callers, including
+  dict keys in strings and code behind config switches.
+
+#### Simplicity and structure
+
+- Code should be relatively offensive (no tests, extensive docstrings).
+- Prefer the simplest solution that does the job. No flexibility, corrections or
+  guards for cases that don't occur, and no data structures that only serve one later
+  step. If a fix adds much code, first look for a simpler starting point.
+- Code should be modular, but rather a two liner than many function definitions.
+  Ideal functions center around one idea, from a couple of lines up to a somewhat
+  larger block; no one-liner functions unless there's a strong argument (used very
+  often, or it holds a central assumption).
+- Prefer a few named steps over one dense or clever line (e.g. `spot_mask` →
+  `spot_mask_byregion` → `spot_lbl`).
+- Prefer explicit control flow over relying on fall-through (e.g. append in both
+  try and except); use `if`/`else` rather than a default that gets overwritten.
+- Don't compute in `return` statements; assign the result to a descriptive variable
+  first. Trivial returns are fine (e.g. `return hits[0] if hits else None`), as is
+  assembling a dict or tuple from ready variables.
+
+#### Parameters
+
+- Parameter values live only in the config (`ConfigPipeline`); functions get no
+  defaults for them (a second default is silently ignored or gets out of sync).
+- Main step functions take the config itself, smaller helpers take explicit arguments.
+
+#### Naming
+
+- Names say what a variable is, with a type/kind prefix where useful: `list_`,
+  `path_`, `relpath_`, `dir_`, `img_`, `mask_`, `labelmask_`, `matrix_`, `pixels_`
+  (flat list of the pixel values within a mask); include directions
+  (`matrix_lum_to_rgb`). Avoid abbreviations (`tf`, `cfg`, `res`). Function names
+  start with a verb (`get_list_segfiles`).
+- Keep one name for the same data across functions and files.
+
+#### Layout
+
+- Code is organized in topic-oriented "paragraphs" (1-5 lines, longer if really
+  appropriate), each headed by a short comment focussed on the why and what, not
+  the how. Paragraphs may be a single line; every paragraph, also inside try/except
+  or loops, gets its own comment. Put implementation details and caveats in
+  docstrings rather than in these comments.
+- For calls with several parameters, use keyword arguments, one or a few per line.
+  Larger dicts: one entry per line.
+- Keep lines preferably under 100 characters.
+- Keep code steppable in interactive (`# %%`) sessions: keep commented-out debug
+  lines (e.g. `# plt.imshow(mask)`, `# idx, item = 0, list_items[0]  # debug`),
+  don't remove existing ones. Debug lines and side notes may be indented one level
+  below the line they belong to; keep that.
+
+#### Documentation
+
+- Docstrings are very concise, ideally one line; don't list every argument. If a
+  function or its arguments need explaining, do so in a couple of lines that mention
+  the argument and its purpose.
+- Every config field gets a short inline comment explaining it.
+- Do not add type hints, docstrings, or comments to existing code that does not
+  already have them, unless that is the task.
+- Module docstrings state authorship (e.g. which Claude model wrote code); only the
+  user adds that code is human-checked.
 
 ---
 
