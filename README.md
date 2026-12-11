@@ -47,34 +47,84 @@ Don't rename it: the `segment` step looks for exactly this file name. (Your brow
 
 ### Updating to a newer version
 
-If you already have an older version installed, you don't need to start over. First make a copy of any files you
-changed inside the folder of this repository (e.g. your own scripts), since updating may overwrite them.
+This installs the new version as if it were a fresh installation, so it doesn't matter how you installed the
+older version.
 
-**1. Get the new version.**
-- If you used git: go to the folder of this repository and run `git pull`.
-- If you downloaded the ZIP: download and unzip it again, and use the new folder from now on. Copy your
-  `models/` folder from the old folder into the new one.
+**Before you start:** if you changed or added files inside the folder of this repository (e.g. your own scripts),
+copy them to another folder first. Your images and results are not affected, as long as they are outside this folder.
 
-**2. Update the required software.** Go to the folder of this repository (the new one, if you downloaded the ZIP).
-- If you have the `root-length` environment (you installed with `environment.yml`):
+Then follow option A or B. If you are not sure which one applies to you, use option A.
 
-  ```bash
-  conda env update -f environment.yml --prune
-  ```
+#### Option A: you downloaded this repository as a ZIP (or you're not sure)
 
-- If you have an older installation without this environment (you used the `cheeky-all` environment and
-  `pip install -e`): create the new environment, as in step 3 of the installation above, and use
-  `conda activate root-length` from now on. You can remove the old environment later with
-  `conda env remove -n cheeky-all`, if you don't use it for anything else.
+1. Download the new version: click the green "<> Code" button on GitHub, choose "Download ZIP" and unzip it. Use
+   this new folder from now on; you can delete the old folder (after copying your own files out of it, see above).
 
-  *(If you prefer to keep using `cheeky-all`: run `pip install -e .` in the folder of this repository, with
-  `cheeky-all` activated, and update Cheeky-cells as described in
-  [its readme](https://github.com/Jintram/Cheeky-cells).)*
+2. Open a terminal and go to the new folder:
 
-**3. Check whether you need a new network.** If the file name in step 4 of the installation above has changed,
-download the new file into `models/`.
+   ```bash
+   cd /path/to/new/2025_Root-length
+   ```
 
-**4. Restart Python** (or your Spyder/Jupyter kernel), if you use the scripts from Python.
+3. Install the required software again (this can take a few minutes). Run these three commands one by one:
+
+   ```bash
+   conda deactivate
+   conda env remove -n root-length -y
+   conda env create -f environment.yml
+   ```
+
+   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
+   environment yet): just run the third one.
+
+4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
+   into the folder `models/` of the new folder.
+
+5. Activate the environment, and you're ready:
+
+   ```bash
+   conda activate root-length
+   ```
+
+#### Option B: you downloaded this repository with `git clone`
+
+1. Open a terminal and go to the folder of this repository:
+
+   ```bash
+   cd /path/to/2025_Root-length
+   ```
+
+2. Download the new version:
+
+   ```bash
+   git pull
+   ```
+
+   If this gives an error, use option A instead.
+
+3. Install the required software again (this can take a few minutes). Run these three commands one by one:
+
+   ```bash
+   conda deactivate
+   conda env remove -n root-length -y
+   conda env create -f environment.yml
+   ```
+
+   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
+   environment yet): just run the third one.
+
+4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
+   into the folder `models/` of this repository. If your computer asks whether to replace the existing file,
+   choose yes.
+
+5. Activate the environment, and you're ready:
+
+   ```bash
+   conda activate root-length
+   ```
+
+*Note: older versions used the environment `cheeky-all`. From now on, use `conda activate root-length` instead.
+If you use the scripts from Python (e.g. Spyder or Jupyter), restart Python after updating.*
 
 ## Run the example
 
