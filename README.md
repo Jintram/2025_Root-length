@@ -50,16 +50,19 @@ Don't rename it: the `segment` step looks for exactly this file name. (Your brow
 
 ## Run the example
 
-*The example images are not online yet. Until then, put a few of your own images in a folder `example_input/`.*
+*The example images are not online yet. Until then, put a few of your own images in a folder `example_input/`,
+inside the folder of this repository.*
 
-In the terminal, activate the environment:
+In the terminal, go to the folder of this repository, and activate the environment:
 
 ```bash
+cd /path/to/2025_Root-length
 conda activate root-length
 ```
 
-Then run the four steps. The commands work from any folder; here, they read the images from `example_input/` and
-put the results in `example_output/`.
+Then run the four steps. They read the images from `example_input/` and put the results in `example_output/`,
+both in the folder you are in (this is why you go to the folder of this repository first).
+
 
 **1. Segment the images:**
 
@@ -124,6 +127,15 @@ Lengths are given in pixels; the columns in mm are still empty.
 ## Run it on your own images
 
 Use the same four commands, with your own input and output folder. Use the same two folders for all steps.
+
+Give the full path of both folders; then it doesn't matter which folder the terminal is in. Put quotes around a
+path that contains spaces. For example:
+
+```bash
+python -m root_length.pipeline_go segment "/Users/me/My data/plates" /Users/me/results_plates
+```
+
+(Tip: on a Mac, you can drag a folder from Finder into the terminal to type its full path.)
 
 - The input folder may contain subfolders; the output folders `SEG/` and `LEN/` get the same subfolders.
 - Use file names that describe the sample, because they end up in the tables.
