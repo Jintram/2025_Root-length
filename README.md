@@ -39,8 +39,42 @@ conda env create -f environment.yml
 *Technical note: this also installs the custom-written [Cheeky-cells](https://github.com/Jintram/Cheeky-cells)
 repository (version is locked), and the code of this repository itself.*
 
-**4. Download the trained network** from **TODO: link**
-(`modelUNet20260619_2100__trained0d19h46m.pth`, 124 MB), and put the file in the folder `models/` of this repository.
+**4. Download the trained network** from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA)
+(`modelUNet20260619_2100__trained0d19h46m.pth`, 124 MB). Move the downloaded file into the folder `models/` of this
+repository, so that it is at `2025_Root-length/models/modelUNet20260619_2100__trained0d19h46m.pth`.
+Don't rename it: the `segment` step looks for exactly this file name. (Your browser usually saves downloads in your
+`Downloads` folder.)
+
+### Updating to a newer version
+
+If you already have an older version installed, you don't need to start over. First make a copy of any files you
+changed inside the folder of this repository (e.g. your own scripts), since updating may overwrite them.
+
+**1. Get the new version.**
+- If you used git: go to the folder of this repository and run `git pull`.
+- If you downloaded the ZIP: download and unzip it again, and use the new folder from now on. Copy your
+  `models/` folder from the old folder into the new one.
+
+**2. Update the required software.** Go to the folder of this repository (the new one, if you downloaded the ZIP).
+- If you have the `root-length` environment (you installed with `environment.yml`):
+
+  ```bash
+  conda env update -f environment.yml --prune
+  ```
+
+- If you have an older installation without this environment (you used the `cheeky-all` environment and
+  `pip install -e`): create the new environment, as in step 3 of the installation above, and use
+  `conda activate root-length` from now on. You can remove the old environment later with
+  `conda env remove -n cheeky-all`, if you don't use it for anything else.
+
+  *(If you prefer to keep using `cheeky-all`: run `pip install -e .` in the folder of this repository, with
+  `cheeky-all` activated, and update Cheeky-cells as described in
+  [its readme](https://github.com/Jintram/Cheeky-cells).)*
+
+**3. Check whether you need a new network.** If the file name in step 4 of the installation above has changed,
+download the new file into `models/`.
+
+**4. Restart Python** (or your Spyder/Jupyter kernel), if you use the scripts from Python.
 
 ## Run the example
 
@@ -154,12 +188,6 @@ You can find all settings, with their default values, here:
 The values that the commands use when you don't give a setting are in
 [pipeline_go.py](root_length/pipeline_go.py).
 
-## Updating to the latest version
-
-**If you downloaded the zip:** download it again, and create the environment again (see Installation).
-
-**If you used git:** go to the folder of this repository and run `git pull`.
-
 ## Advanced
 
 - **Run from Python**: [pipeline_example_v2.py](pipeline_example_v2.py) and the scripts in [projects/](projects/)
@@ -172,7 +200,7 @@ The values that the commands use when you don't give a setting are in
 
 ## To do
 
-- **Model file**: put it online, and add the link above.
+- **Model file**: put it online in a more permanent place than SURFdrive.
 - **Example data**: add example images and a frozen example output.
 - **Lengths in mm**: set the pixel size.
 - Improve the cropping procedure (use another ML model to detect foreground/background?)
