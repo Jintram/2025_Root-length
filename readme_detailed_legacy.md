@@ -1,5 +1,8 @@
 
 
+*This is the older, detailed walkthrough of running the pipeline from Python.
+To run it from the command line, see [README.md](README.md).*
+
 --------------------------------------------------------------------------------
 
 # Quantifying plant root & shoot lengths
@@ -185,7 +188,7 @@ input folder (referred to below by `your/output/folder/`). The two output folder
         with its `track_id`. It is generated automatically and corrected in the
         editor (see below); it can also be opened in Excel.
     - `LEN/`
-        - `LEN/all_samples_length.xlsx` is a summary file which holds the plant root
+        - `LEN/all_samples_lengths.xlsx` is a summary file which holds the plant root
         lengths for all analyzed plates from the input folder. You can use this for 
         plotting. Metadata about conditions can be added based on file and subfolder
         names.
@@ -631,7 +634,7 @@ and `generate_df_all()` will
 output files to the `output_dir`, which will then look as follows:
 
 - `/directory/to/put/output/` (called `LEN/` in the text above)
-    - `LEN/all_samples_length.xlsx` is a summary file which holds the plant root
+    - `LEN/all_samples_lengths.xlsx` is a summary file which holds the plant root
     lengths for all analyzed plates from the input folder. You can use this for 
     plotting. Metadata about conditions can be added based on file and subfolder
     names.
@@ -643,7 +646,7 @@ output files to the `output_dir`, which will then look as follows:
     the lengths of each plant.*    
 
 You can now inspect and visualize data with your favorite tools,
-e.g. by loading `all_samples_length.xlsx`.
+e.g. by loading `all_samples_lengths.xlsx`.
 
 -----------------------------------------------------------------------------
 

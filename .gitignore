@@ -1,2 +1,8 @@
 *.pyc
 .DS_Store
+# Trained networks (downloaded separately, see models/readme.md)
+models/*.pth
+
+# Local example data and results
+example_input/
+example_output/

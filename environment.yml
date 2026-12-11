@@ -1,0 +1,42 @@
+# Conda environment for this pipeline (segmentation, editing and analysis).
+# Based on the cheeky-all environment (see the Cheeky-cells readme).
+#
+#   conda env create -f environment.yml
+#
+# Run this from the folder of this repository: the last line installs this package
+# (root_length) from that folder.
+
+name: root-length
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.12
+  - pip
+  - git             # to download Cheeky-cells (below)
+  # General
+  - numpy
+  - pandas
+  - scipy
+  - scikit-image<2
+  - matplotlib
+  - networkx
+  - pillow
+  - imageio
+  - openpyxl        # to write the .xlsx tables
+  - pyyaml
+  # Segmentation
+  - pytorch
+  - torchvision
+  # Editor
+  - napari
+  - magicgui
+  - qtpy
+  - pyqt
+  # Tests (only for developers)
+  - pytest
+  - pip:
+      # Cheeky-cells, fixed to the version this pipeline was tested with
+      - git+https://github.com/Jintram/Cheeky-cells.git@4cb2f29d1b4c7096e0fca4136cb2ec14eb64f99e
+      # This package
+      - -e .

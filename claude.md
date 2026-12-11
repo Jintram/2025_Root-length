@@ -23,6 +23,12 @@ important ones are root and shoot length.
 
 
 - [root_length/](root_length/) contains installable python package
+    - [pipeline_go.py](root_length/pipeline_go.py) is the command line runner
+    (`python -m root_length.pipeline_go <step> <dir_input> <dir_output> [--name value ...]`),
+    one function per step: `segment`, `platearea`, `edit` (the only one with napari), `analyze`.
+    Results go to `<dir_output>/SEG/` and `<dir_output>/LEN/`. cheeky_cells is imported inside
+    `run_segment` only, so the other steps don't load pytorch.
+    [cli_helpers.py](root_length/cli_helpers.py) turns the `--name value` pairs into a dict.
     - [functions_files/filelisting.py](root_length/functions_files/filelisting.py) provides functionality to 
     read the directory structure into a dataframe.
     - [edit_segfiles](root_length/functions_pipeline/edit_segfiles.py) the function `edit_all_segfiles` and 
@@ -144,6 +150,8 @@ This repo runs in `cheeky-all` conda env, ie `conda activate cheeky-all`.
 
   | module | alias |
   |---|---|
+  | `pipeline_go` | `pl_go` |
+  | `cli_helpers` | `pl_cli` |
   | `functions_files.filelisting` | `pl_flist` |
   | `functions_pipeline.analyze_plate` | `pl_analyze` |
   | `functions_pipeline.edit_segfiles` | `pl_edit` |
@@ -174,10 +182,9 @@ Adhere to standard good coding practices; the rules below take precedence over t
 - If changes are made, claude.md can be updated accordingly.
 - **Do not modify** the following files/folders under  unless explicitly asked:
 [old-code](old-code/), [misc](misc/), [devtools](devtools), [journal](journal/), [figures](/figures/), [example_files](example_files), [documentation](documentation/).
-- Do not introduce new dependencies without explicitly asking — the conda recipe in
-  the README is the source of truth and must be updated in lockstep.
-  (Though this recipe is currently not present.) Avoid OpenCV unless there is no
-  reasonable alternative.
+- Do not introduce new dependencies without explicitly asking — the conda recipe
+  [environment.yml](environment.yml) is the source of truth and must be updated in
+  lockstep. Avoid OpenCV unless there is no reasonable alternative.
 - After renaming something or changing return values, search all callers, including
   dict keys in strings and code behind config switches.
 
@@ -341,4 +348,5 @@ stored parameter `prepr_info` in the segfile contains the cropping information.
 
 ## Pointers for deeper context
 
-- Beginning of documentation (needs further editing from human programmer): [README.md](README.md)
+- User documentation (command line): [README.md](README.md); the older, detailed walkthrough
+  of running the pipeline from Python: [readme_detailed_legacy.md](readme_detailed_legacy.md).
