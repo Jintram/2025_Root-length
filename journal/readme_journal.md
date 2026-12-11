@@ -3,6 +3,12 @@
 ## 2026-12-02
 
 - **Notes regarding filenames and plant tracking**
+
+TO DO NEXT:
+- [ ] CHECK LATEST UPDATES BY CLAUDE
+    - [ ] run `python -m root_length.pipeline_go edit example_input example_output` again
+- [ ] CHECK WHETHER PLANTS CONNECT PROPERLY IN EXAMPLE, PERHAPS CHANGE DEFAULTS
+
     - put in readme that filenames should have specific format;
         - `plate-<id>_t-<ddd>-<hh>_...tif`
             - where `<id>` is the plate ID, with always precisely 4 digits, e.g. `0033`
