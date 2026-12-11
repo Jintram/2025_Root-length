@@ -18,6 +18,9 @@ It uses four steps, which you run one after the other:
 
 You only need to do this once.
 
+If you already have this software installed, and want to update it to a newer
+version, see [the update section](#updating-to-a-newer-version).
+
 **1. Install conda**, if you don't have it yet
 (see [these instructions](https://www.biodsc.nl/posts/installing_conda_python.html#how-to-install-conda)).
 
@@ -44,87 +47,6 @@ repository (version is locked), and the code of this repository itself.*
 repository, so that it is at `2025_Root-length/models/modelUNet20260619_2100__trained0d19h46m.pth`.
 Don't rename it: the `segment` step looks for exactly this file name. (Your browser usually saves downloads in your
 `Downloads` folder.)
-
-### Updating to a newer version
-
-This installs the new version as if it were a fresh installation, so it doesn't matter how you installed the
-older version.
-
-**Before you start:** if you changed or added files inside the folder of this repository (e.g. your own scripts),
-copy them to another folder first. Your images and results are not affected, as long as they are outside this folder.
-
-Then follow option A or B. If you are not sure which one applies to you, use option A.
-
-#### Option A: you downloaded this repository as a ZIP (or you're not sure)
-
-1. Download the new version: click the green "<> Code" button on GitHub, choose "Download ZIP" and unzip it. Use
-   this new folder from now on; you can delete the old folder (after copying your own files out of it, see above).
-
-2. Open a terminal and go to the new folder:
-
-   ```bash
-   cd /path/to/new/2025_Root-length
-   ```
-
-3. Install the required software again (this can take a few minutes). Run these three commands one by one:
-
-   ```bash
-   conda deactivate
-   conda env remove -n root-length -y
-   conda env create -f environment.yml
-   ```
-
-   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
-   environment yet): just run the third one.
-
-4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
-   into the folder `models/` of the new folder.
-
-5. Activate the environment, and you're ready:
-
-   ```bash
-   conda activate root-length
-   ```
-
-#### Option B: you downloaded this repository with `git clone`
-
-1. Open a terminal and go to the folder of this repository:
-
-   ```bash
-   cd /path/to/2025_Root-length
-   ```
-
-2. Download the new version:
-
-   ```bash
-   git pull
-   ```
-
-   If this gives an error, use option A instead.
-
-3. Install the required software again (this can take a few minutes). Run these three commands one by one:
-
-   ```bash
-   conda deactivate
-   conda env remove -n root-length -y
-   conda env create -f environment.yml
-   ```
-
-   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
-   environment yet): just run the third one.
-
-4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
-   into the folder `models/` of this repository. If your computer asks whether to replace the existing file,
-   choose yes.
-
-5. Activate the environment, and you're ready:
-
-   ```bash
-   conda activate root-length
-   ```
-
-*Note: older versions used the environment `cheeky-all`. From now on, use `conda activate root-length` instead.
-If you use the scripts from Python (e.g. Spyder or Jupyter), restart Python after updating.*
 
 ## Run the example
 
@@ -237,6 +159,89 @@ You can find all settings, with their default values, here:
 
 The values that the commands use when you don't give a setting are in
 [pipeline_go.py](root_length/pipeline_go.py).
+
+
+## Updating to a newer version
+
+This installs the new version as if it were a fresh installation, so it doesn't matter how you installed the
+older version.
+
+**Before you start:** if you changed or added files inside the folder of this repository (e.g. your own scripts),
+copy them to another folder first. Your images and results are not affected, as long as they are outside this folder.
+
+Then follow option A or B. If you are not sure which one applies to you, use option A.
+
+### Option A: you downloaded this repository as a ZIP (or you're not sure)
+
+1. Download the new version: click the green "<> Code" button on GitHub, choose "Download ZIP" and unzip it. Use
+   this new folder from now on; you can delete the old folder (after copying your own files out of it, see above).
+
+2. Open a terminal and go to the new folder:
+
+   ```bash
+   cd /path/to/new/2025_Root-length
+   ```
+
+3. Install the required software again (this can take a few minutes). Run these three commands one by one:
+
+   ```bash
+   conda deactivate
+   conda env remove -n root-length -y
+   conda env create -f environment.yml
+   ```
+
+   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
+   environment yet): just run the third one.
+
+4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
+   into the folder `models/` of the new folder.
+
+5. Activate the environment, and you're ready:
+
+   ```bash
+   conda activate root-length
+   ```
+
+### Option B: you downloaded this repository with `git clone`
+
+1. Open a terminal and go to the folder of this repository:
+
+   ```bash
+   cd /path/to/2025_Root-length
+   ```
+
+2. Download the new version:
+
+   ```bash
+   git pull
+   ```
+
+   If this gives an error, use option A instead.
+
+3. Install the required software again (this can take a few minutes). Run these three commands one by one:
+
+   ```bash
+   conda deactivate
+   conda env remove -n root-length -y
+   conda env create -f environment.yml
+   ```
+
+   If the second command gives the error `EnvironmentLocationNotFound`, that's fine (you didn't have this
+   environment yet): just run the third one.
+
+4. Download the trained network again from [SURFdrive](https://surfdrive.surf.nl/s/z8mj9cRnmzRZwsA), and move it
+   into the folder `models/` of this repository. If your computer asks whether to replace the existing file,
+   choose yes.
+
+5. Activate the environment, and you're ready:
+
+   ```bash
+   conda activate root-length
+   ```
+
+*Note: older versions used the environment `cheeky-all`. From now on, use `conda activate root-length` instead.
+If you use the scripts from Python (e.g. Spyder or Jupyter), restart Python after updating.*
+
 
 ## Advanced
 
