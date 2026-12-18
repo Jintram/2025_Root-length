@@ -32,7 +32,7 @@ Assumed behaviour pinned down here:
 - pressing 'r' routes to correct_mask_rootshootline at the cursor position
 - (2026-12-11) without a tracking overlay there is no 'c' key and no tracking
   section; with one, 'c' is bound and a "Plant tracking" section (hint +
-  re-link button) sits between "Improve segmentation" and "Analysis preview"
+  re-link and renumber buttons) sits between "Improve segmentation" and "Analysis preview"
 - (2026-12-11) 'c' over a circle, then 'c' over another plant's square, swaps
   the two plants' track IDs, and the tracking layers are drawn
 - (2026-12-11) 'h' goes back one file without saving (go_to = file_idx, 1-based),
@@ -518,6 +518,8 @@ def test_tracking_section_sits_between_fixing_and_preview(monkeypatch, tmp_path)
     assert (section_holding(panel, 'Remove smaller')
             < section_holding(panel, 'Re-link this timepoint')
             < section_holding(panel, 'Preview analysis result'))
+    assert (section_holding(panel, 'Renumber this plate')
+            == section_holding(panel, 'Re-link this timepoint'))
     for name in pl_naptrack.LAYER_NAMES:
         assert name in viewer.layers
 

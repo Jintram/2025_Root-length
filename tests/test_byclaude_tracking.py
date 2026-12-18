@@ -3,13 +3,16 @@ Date: 2026-12-11
 
 Covers: root_length.functions_pipeline.tracking — get_middle_pixel,
 get_anchor_points, update_file_anchors, estimate_plate_shift, match_anchors,
-update_earlier_timepoints, set_track_id, load/save_tracking_table.
+update_earlier_timepoints, set_track_id, renumber_track_ids,
+load/save_tracking_table.
 
 Assumed behaviour pinned down here:
 - the fallback anchor of a curled (C-shaped) plant is a pixel of that plant
 - when a row crosses a plant twice, the anchor is still a plant pixel
 - a plant with root and shoot is anchored on its root, touching the shoot
 - the first timepoint numbers its plants 1..N from left to right
+- re-linking a file restarts its new IDs above the IDs still in use, not
+  above its own replaced ones (added 2026-12-11, after IDs grew to 79+)
 - a later timepoint links its plants to the earlier IDs, also after the
   plate moved by more than the link distance
 - two close plants are matched one-to-one, never both to the same plant
@@ -19,6 +22,8 @@ Assumed behaviour pinned down here:
 - a new ID is never one used anywhere in the plate, also at later timepoints
 - a plant missing at one timepoint gets its old ID back afterwards
 - set_track_id swaps when another plant of the file holds the requested ID
+- renumbering makes a plate's IDs 1..N (first timepoint left to right, then
+  newcomers), keeps the links between timepoints, and leaves other plates alone
 - missing earlier timepoints are generated, in time order, from their segfiles
 - the tracking table survives a save/load round trip, plate_id with its zeros
 """
@@ -121,6 +126,15 @@ def test_first_timepoint_is_numbered_left_to_right():
     assert [ids[c] for c in sorted(ids)] == [1, 2, 3]
 
 
+def test_relinking_the_only_timepoint_numbers_from_1_again():
+    """Re-linking a file doesn't count its own replaced IDs as taken: it restarts at 1."""
+    row_t1 = file_row('plate-0033_t-001-00_a_seg.npz', 24)
+    df = update(empty_table(), row_t1, plate_with_plants([40, 120, 200]))
+    df = update(df, row_t1, plate_with_plants([40, 120]), relink_all=True)
+    ids = ids_by_column(df, row_t1)
+    assert [ids[c] for c in sorted(ids)] == [1, 2]
+
+
 def test_later_timepoint_links_despite_plate_shift():
     """IDs carry over to the next timepoint, also when the plate moved more than the link distance."""
     row_t1 = file_row('plate-0033_t-001-00_a_seg.npz', 24)
@@ -217,6 +231,21 @@ def test_set_track_id_swaps_with_the_holder():
     idx_left = df.index[df['col'] == 41][0]
     df = pl_track.set_track_id(df, row_t1, idx_left, 2)
     assert ids_by_column(df, row_t1) == {41: 2, 121: 1}
+
+
+def test_renumbering_keeps_links_and_starts_at_1():
+    """Renumbering gives 1..N in order of first appearance, links kept, other plates untouched."""
+    row_t1 = file_row('plate-0033_t-001-00_a_seg.npz', 24)
+    row_t2 = file_row('plate-0033_t-002-00_a_seg.npz', 48)
+    row_other = file_row('plate-0099_t-001-00_a_seg.npz', 24, plate_id='0099')
+    df = update(empty_table(), row_t1, plate_with_plants([40, 120]))
+    df = update(df, row_t2, plate_with_plants([40, 120, 200]))
+    df = update(df, row_other, plate_with_plants([40]))
+    df.loc[df['plate_id'] == '0033', 'track_id'] += 78
+    df = pl_track.renumber_track_ids(df, '0033')
+    assert ids_by_column(df, row_t1) == {41: 1, 121: 2}
+    assert ids_by_column(df, row_t2) == {41: 1, 121: 2, 201: 3}
+    assert ids_by_column(df, row_other) == {41: 1}
 
 
 ################################################################################

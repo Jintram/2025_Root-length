@@ -845,7 +845,9 @@ def edit_annotation_napari(image, segmentation, mylabelcolormap=None,
                          "earlier (lines join them, colors match). To fix a link, hover "
                          "over a circle and press <b>[c]</b>, then over its square and "
                          "press <b>[c]</b> again (away from any square: a new plant). Hide "
-                         "the 'tracking: ...' layers in the layer list.")
+                         "the 'tracking: ...' layers in the layer list. Renumbering "
+                         "makes the plate's IDs 1..N again, in all timepoints; "
+                         "re-analyze the plate afterwards to update its tables.")
     hint_close = ("<b>Cmd+W / Ctrl+W</b> (or the window close button) saves "
                   "and goes to the next plate.")
 

@@ -343,7 +343,9 @@ stored parameter `prepr_info` in the segfile contains the cropping information.
     are above every ID of the plate. `update_file_anchors` keeps anchors that
     are alone in their plant and re-anchors only the rest, so manual links
     survive; nothing cascades to other timepoints. A manual relink swaps with
-    the plant that held the ID (`set_track_id`).
+    the plant that held the ID (`set_track_id`). The editor's "Renumber this
+    plate" (`renumber_track_ids`) compacts a plate's IDs to 1..N, all
+    timepoints at once; the .tsv files keep old IDs until re-analyzed.
     - Anchors of earlier timepoints are generated (and saved) when missing, by
     `update_earlier_timepoints`, both in the editor and in `analyze_all_plates`.
 

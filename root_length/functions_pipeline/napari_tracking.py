@@ -36,11 +36,11 @@ LAYER_NAME_LINKS = 'tracking: links'
 LAYER_NAMES = (LAYER_NAME_LINKS, LAYER_NAME_PREVIOUS, LAYER_NAME_CURRENT)
 
 # Display sizes, in image pixels
-CIRCLE_DIAMETER = 30
-SQUARE_SIZE = 18
+CIRCLE_DIAMETER = 60
+SQUARE_SIZE = 36
 # outline thickness, as a fraction of the symbol size; thicker for the circle picked by 'c'
-BORDER_WIDTH = 0.06
-BORDER_WIDTH_SELECTED = 0.25
+BORDER_WIDTH = 0.2
+BORDER_WIDTH_SELECTED = 0.4
 # track_id numbers, in screen points (napari text has no bold); the circles' number
 # starts right of the circle, a leading space in its string giving the margin
 TEXT_SIZE_CURRENT = 12
@@ -131,7 +131,17 @@ class TrackingOverlay:
             print("  Re-linking all plants of this timepoint (manual links are lost).")
             self.refresh(relink_all=True)
 
-        return [relink_widget]
+        @magicgui(call_button="Renumber this plate")
+        def renumber_widget():
+            print(f"  Renumbering the plants of plate {self.file_row['plate_id']} "
+                  "1..N, in all its timepoints.")
+            self.df_tracking = pl_track.renumber_track_ids(
+                df_tracking=self.df_tracking,
+                plate_id=self.file_row['plate_id'])
+            self.idx_selected = None
+            self.draw()
+
+        return [relink_widget, renumber_widget]
 
     def refresh(self, relink_all=False):
         """Check the anchors against the labels on screen, and redraw."""

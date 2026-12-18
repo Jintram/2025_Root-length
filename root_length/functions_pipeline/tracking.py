@@ -334,8 +334,10 @@ def update_file_anchors(df_tracking, file_row, img_mask_clean, crop_offset,
                               positions_new, max_link_distance)
 
     # Matched anchors continue their track, the others start a new one
+    # (IDs of this file's replaced anchors don't count as taken)
+    df_ids_taken = pd.concat([df_tracking[~is_file], df_kept])
     list_track_ids = []
-    track_id_new = get_new_track_id(df_tracking, file_row['plate_id'])
+    track_id_new = get_new_track_id(df_ids_taken, file_row['plate_id'])
     for idx in idx_match:
         if idx >= 0:
             list_track_ids.append(int(df_available['track_id'].iloc[idx]))
@@ -423,5 +425,28 @@ def set_track_id(df_tracking, file_row, idx_anchor, track_id_new):
     df_tracking = df_tracking.copy()
     df_tracking.loc[is_holder, 'track_id'] = track_id_old
     df_tracking.loc[idx_anchor, 'track_id'] = track_id_new
+
+    return df_tracking
+
+
+def renumber_track_ids(df_tracking, plate_id):
+    """
+    Renumber the tracks of one plate 1..N, in all its timepoints at once.
+
+    Ordered by the timepoint where a track first appears, then left to right
+    there, so the first timepoint reads 1..N as when it was first numbered.
+    Links and manual corrections are kept: only the numbers change.
+    """
+    # Each track's first anchor, in the order they should be numbered
+    is_plate = df_tracking['plate_id'] == plate_id
+    df_first = (df_tracking[is_plate]
+                .sort_values(['timepoint_hours', 'col', 'row'])
+                .drop_duplicates('track_id'))
+    track_id_old_to_new = dict(zip(df_first['track_id'], range(1, len(df_first) + 1)))
+
+    # Apply to every timepoint of the plate
+    df_tracking = df_tracking.copy()
+    df_tracking.loc[is_plate, 'track_id'] = (
+        df_tracking.loc[is_plate, 'track_id'].map(track_id_old_to_new))
 
     return df_tracking

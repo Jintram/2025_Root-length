@@ -98,6 +98,8 @@ A window opens with the first plate. The most important tools are:
 - **Plant tracking** (time series only): if a plant is linked to the wrong plant at the earlier timepoint, hover
   over its circle and press `c`, then hover over the right square and press `c` again. Each plant keeps
   its own color in every plate of the series, so its circle and square have the same color.
+  *Renumber this plate* makes the plant numbers 1, 2, 3, ... again across all timepoints, keeping the links;
+  run the analysis again afterwards so the tables use the new numbers.
 - **Next plate**: close the window (`Cmd+W` on a Mac, `Ctrl+W` otherwise); this saves your corrections and
   opens the next plate. Press `h` to go back to the previous plate and `q` to stop (neither saves the current
   plate); you can start the step again later, and jump to a plate with `j`.
